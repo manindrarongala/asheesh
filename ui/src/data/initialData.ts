@@ -20,7 +20,7 @@ export function getStockStatus(stock: number, minThreshold: number): 'OK' | 'Low
 }
 
 export const INITIAL_SETTINGS: AppSettings = {
-  businessName: 'ScrapFlow',
+  businessName: 'Smart Scrap',
   ownerName: 'Manindra',
   ownerInitials: 'MR',
   currency: 'INR (₹)',

@@ -1,22 +1,24 @@
-import { BarChart3, Home, MoreHorizontal, ShoppingBag } from 'lucide-react';
+import { BarChart3, ClipboardList, Home, MoreHorizontal, ShoppingBag, UserCheck } from 'lucide-react';
 import type { NavTab } from '../types';
 
 interface MobileNavProps {
   activeTab: NavTab;
+  userRole: string;
   onSelectTab: (tab: NavTab) => void;
   onOpenMenu: () => void;
 }
 
-export function MobileNav({ activeTab, onSelectTab, onOpenMenu }: MobileNavProps) {
+export function MobileNav({ activeTab, userRole, onSelectTab, onOpenMenu }: MobileNavProps) {
+  const isAccountant = userRole === 'ACCOUNTANT';
   return (
     <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
       <button
         type="button"
-        className={`mobile-nav-btn ${activeTab === 'dashboard' ? 'active' : ''}`}
-        onClick={() => onSelectTab('dashboard')}
+        className={`mobile-nav-btn ${activeTab === (isAccountant ? 'customers' : 'dashboard') ? 'active' : ''}`}
+        onClick={() => onSelectTab(isAccountant ? 'customers' : 'dashboard')}
       >
-        <Home size={19} />
-        <span>Home</span>
+        {isAccountant ? <UserCheck size={19} /> : <Home size={19} />}
+        <span>{isAccountant ? 'Customers' : 'Home'}</span>
       </button>
       <button
         type="button"
@@ -28,11 +30,11 @@ export function MobileNav({ activeTab, onSelectTab, onOpenMenu }: MobileNavProps
       </button>
       <button
         type="button"
-        className={`mobile-nav-btn ${activeTab === 'reports' ? 'active' : ''}`}
-        onClick={() => onSelectTab('reports')}
+        className={`mobile-nav-btn ${activeTab === (isAccountant ? 'order-list' : 'reports') ? 'active' : ''}`}
+        onClick={() => onSelectTab(isAccountant ? 'order-list' : 'reports')}
       >
-        <BarChart3 size={19} />
-        <span>Reports</span>
+        {isAccountant ? <ClipboardList size={19} /> : <BarChart3 size={19} />}
+        <span>{isAccountant ? 'Order List' : 'Reports'}</span>
       </button>
       <button type="button" className="mobile-nav-btn" onClick={onOpenMenu}>
         <MoreHorizontal size={19} />

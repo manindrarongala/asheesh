@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .routers import customers, search, sellers_melting
+from .routers import auth, customers, search, sellers_melting
 
 app = FastAPI(
     title="ScrapFlow API",
@@ -18,6 +18,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(auth.router, prefix="/api")
 app.include_router(customers.router, prefix="/api")
 app.include_router(sellers_melting.router, prefix="/api")
 app.include_router(search.router, prefix="/api")

@@ -3,6 +3,25 @@
 -- Run in pgAdmin Query Tool or via confirmed SQLAlchemy migration.
 
 -- ==========================================
+-- 0. ADMIN / AUTHENTICATION TABLE
+-- ==========================================
+CREATE TABLE IF NOT EXISTS users (
+    user_id SERIAL PRIMARY KEY,
+    name VARCHAR(120) NOT NULL,
+    email VARCHAR(150) NOT NULL UNIQUE,
+    phone VARCHAR(20),
+    password_hash VARCHAR(255) NOT NULL,
+    role VARCHAR(30) NOT NULL DEFAULT 'ADMIN',
+    is_active BOOLEAN NOT NULL DEFAULT FALSE,
+    phone_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    otp_code VARCHAR(10),
+    otp_expires_at TIMESTAMPTZ,
+    verification_token VARCHAR(255),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ==========================================
 -- 1. CUSTOMER RELEVANT TABLES
 -- ==========================================
 CREATE TABLE IF NOT EXISTS customers (

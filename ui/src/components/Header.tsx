@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, Menu, Search, X } from 'lucide-react';
+import { Bell, LogOut, Menu, Search, X } from 'lucide-react';
 import { useState } from 'react';
 import { formatINR } from '../data/initialData';
 import type {
@@ -18,8 +18,10 @@ interface HeaderProps {
   onSearchChange: (q: string) => void;
   onToggleSidebar: () => void;
   onNavigate: (tab: NavTab) => void;
+  onLogout: () => void;
   ownerName: string;
   ownerInitials: string;
+  userRole: string;
   notifications: ActivityItem[];
   customers: Party[];
   sellers: Party[];
@@ -36,8 +38,10 @@ export function Header({
   onSearchChange,
   onToggleSidebar,
   onNavigate,
+  onLogout,
   ownerName,
   ownerInitials,
+  userRole,
   notifications,
   customers,
   sellers,
@@ -63,14 +67,17 @@ export function Header({
       )
     : [];
 
-  const matchedSellers = hasQuery
-    ? sellers.filter(
-        (s) =>
-          s.name.toLowerCase().includes(q) ||
-          s.phone.toLowerCase().includes(q) ||
-          s.location.toLowerCase().includes(q)
-      )
-    : [];
+  const isAccountant = userRole === 'ACCOUNTANT';
+
+  const matchedSellers =
+    hasQuery && !isAccountant
+      ? sellers.filter(
+          (s) =>
+            s.name.toLowerCase().includes(q) ||
+            s.phone.toLowerCase().includes(q) ||
+            s.location.toLowerCase().includes(q)
+        )
+      : [];
 
   const matchedOrders = hasQuery
     ? orders.filter(
@@ -82,35 +89,38 @@ export function Header({
       )
     : [];
 
-  const matchedPurchases = hasQuery
-    ? purchases.filter(
-        (p) =>
-          String(p.id).includes(q) ||
-          p.seller.toLowerCase().includes(q) ||
-          p.status.toLowerCase().includes(q) ||
-          p.items.some((it) => it.material.toLowerCase().includes(q))
-      )
-    : [];
+  const matchedPurchases =
+    hasQuery && !isAccountant
+      ? purchases.filter(
+          (p) =>
+            String(p.id).includes(q) ||
+            p.seller.toLowerCase().includes(q) ||
+            p.status.toLowerCase().includes(q) ||
+            p.items.some((it) => it.material.toLowerCase().includes(q))
+        )
+      : [];
 
-  const matchedInventory = hasQuery
-    ? inventory.filter(
-        (it) =>
-          it.item.toLowerCase().includes(q) || it.type.toLowerCase().includes(q)
-      )
-    : [];
+  const matchedInventory =
+    hasQuery && !isAccountant
+      ? inventory.filter(
+          (it) =>
+            it.item.toLowerCase().includes(q) || it.type.toLowerCase().includes(q)
+        )
+      : [];
 
-  const matchedBatches = hasQuery
-    ? batches.filter(
-        (b) =>
-          String(b.id).includes(q) ||
-          b.description.toLowerCase().includes(q) ||
-          b.inputs.some((i) => i.material.toLowerCase().includes(q)) ||
-          b.outputs.some((o) => o.material.toLowerCase().includes(q))
-      )
-    : [];
+  const matchedBatches =
+    hasQuery && !isAccountant
+      ? batches.filter(
+          (b) =>
+            String(b.id).includes(q) ||
+            b.description.toLowerCase().includes(q) ||
+            b.inputs.some((i) => i.material.toLowerCase().includes(q)) ||
+            b.outputs.some((o) => o.material.toLowerCase().includes(q))
+        )
+      : [];
 
   const matchedPayments = hasQuery
-    ? [...customerPayments, ...sellerPayments].filter(
+    ? [...customerPayments, ...(isAccountant ? [] : sellerPayments)].filter(
         (p) =>
           p.id.toLowerCase().includes(q) ||
           p.partyName.toLowerCase().includes(q) ||
@@ -548,10 +558,10 @@ export function Header({
           </div>
         )}
 
-        <div className="user-pill">
+        <div className="user-pill" onClick={onLogout} title="Log out">
           <div className="avatar-circle">{ownerInitials}</div>
           <span className="user-name">{ownerName}</span>
-          <ChevronDown size={14} color="#64748b" />
+          <LogOut size={14} color="#64748b" />
         </div>
       </div>
     </header>

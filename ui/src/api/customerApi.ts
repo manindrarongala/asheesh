@@ -101,6 +101,22 @@ export interface ApiMeltingBatch {
   outputs: ApiMeltingOutput[];
 }
 
+export interface ApiUser {
+  user_id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface ApiAuthResponse {
+  access_token: string;
+  token_type: string;
+  user: ApiUser;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
@@ -114,6 +130,39 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const customerApi = {
+  // Authentication (Argon2id + Admin/Accountant check)
+  register: (payload: {
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    role?: 'ADMIN' | 'ACCOUNTANT';
+  }) =>
+    request<ApiAuthResponse>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  login: (payload: { identifier: string; password: string }) =>
+    request<ApiAuthResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  getMe: (token: string) =>
+    request<ApiUser>('/auth/me', {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    }),
+  clearAccountants: (token: string) =>
+    request<{ deleted_count: number }>('/auth/accountants', {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    }),
+
   // Customers
   listCustomers: (search?: string) =>
     request<ApiCustomer[]>(

@@ -1,8 +1,42 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+# ==========================================
+# 0. AUTHENTICATION SCHEMAS
+# ==========================================
+class RegisterRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    email: str = Field(..., min_length=3, max_length=150)
+    phone: str = Field(..., min_length=5, max_length=20)
+    password: str = Field(..., min_length=6, max_length=128)
+    role: str = Field(default="ADMIN", max_length=30)
+
+
+class LoginRequest(BaseModel):
+    identifier: str = Field(..., min_length=1, max_length=150)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class UserResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    user_id: int
+    name: str
+    email: str
+    phone: Optional[str] = None
+    role: str
+    is_active: bool
+    created_at: datetime
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserResponse
 
 
 # ==========================================
