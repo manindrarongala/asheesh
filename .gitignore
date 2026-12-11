@@ -1,0 +1,26 @@
+# Environment variables (keep .env.example tracked)
+.env
+.env.*
+!.env.example
+api/.env
+api/.env.*
+!api/.env.example
+
+# Python / FastAPI
+.venv/
+api/.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Node / Vite UI
+node_modules/
+ui/node_modules/
+ui/dist/
+ui/.vite/
+
+# Database backups & OS files
+*.backup
+*.dump
+.DS_Store
+Thumbs.db
