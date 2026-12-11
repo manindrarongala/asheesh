@@ -41,9 +41,8 @@ import type {
 } from './types';
 
 export function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
-    () => Boolean(localStorage.getItem('scrapflow_token'))
-  );
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [authToken, setAuthToken] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<'ADMIN' | 'ACCOUNTANT'>('ADMIN');
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -271,39 +270,6 @@ export function App() {
       );
     }
   }, [settings.lowStockThreshold]);
-
-  useEffect(() => {
-    const token = localStorage.getItem('scrapflow_token');
-    if (token) {
-      customerApi
-        .getMe(token)
-        .then((user) => {
-          const parts = user.name.trim().split(/\s+/);
-          const initials = parts
-            .slice(0, 2)
-            .map((p) => p[0]?.toUpperCase() ?? '')
-            .join('');
-          const role = user.role === 'ACCOUNTANT' ? 'ACCOUNTANT' : 'ADMIN';
-          setUserRole(role);
-          if (role === 'ACCOUNTANT') {
-            setActiveTab((prev) =>
-              ['customers', 'customer-orders', 'customer-payments', 'order-list'].includes(prev)
-                ? prev
-                : 'customers'
-            );
-          }
-          setSettings((prev) => ({
-            ...prev,
-            ownerName: user.name,
-            ownerInitials: initials || prev.ownerInitials,
-          }));
-        })
-        .catch(() => {
-          localStorage.removeItem('scrapflow_token');
-          setIsAuthenticated(false);
-        });
-    }
-  }, []);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -750,12 +716,8 @@ export function App() {
     }
   };
 
-  const handleLogin = (user: ApiUser, token: string, keepLoggedIn: boolean) => {
-    if (keepLoggedIn) {
-      localStorage.setItem('scrapflow_token', token);
-    } else {
-      localStorage.removeItem('scrapflow_token');
-    }
+  const handleLogin = (user: ApiUser, token: string, _keepLoggedIn: boolean) => {
+    setAuthToken(token);
     const parts = user.name.trim().split(/\s+/);
     const initials = parts
       .slice(0, 2)
@@ -774,19 +736,19 @@ export function App() {
 
   const handleLogout = () => {
     localStorage.removeItem('scrapflow_token');
+    setAuthToken(null);
     setUserRole('ADMIN');
     setActiveTab('dashboard');
     setIsAuthenticated(false);
   };
 
   const handleClearAccountants = async () => {
-    const token = localStorage.getItem('scrapflow_token');
-    if (!token) {
-      setApiError('Please log in with "Keep me logged in" as Admin to remove accountant accounts.');
+    if (!authToken) {
+      setApiError('Please log in as Admin to remove accountant accounts.');
       return;
     }
     try {
-      const res = await customerApi.clearAccountants(token);
+      const res = await customerApi.clearAccountants(authToken);
       prependActivity(`Removed ${res.deleted_count} Accountant account(s)`, 'Payment');
     } catch (err) {
       setApiError(err instanceof Error ? err.message : 'Failed to remove accountant accounts');
