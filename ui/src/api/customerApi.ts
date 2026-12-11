@@ -1,4 +1,5 @@
-const API_BASE = 'http://127.0.0.1:8000/api';
+const API_URL = "https://asheesh-3.onrender.com";
+const API_BASE = `${API_URL}/api`;
 
 export interface ApiCustomer {
   customer_id: number;
