@@ -42,7 +42,12 @@ import type {
 
 export function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [authChecking, setAuthChecking] = useState<boolean>(
+    () => Boolean(localStorage.getItem('access_token'))
+  );
+  const [authToken, setAuthToken] = useState<string | null>(
+    () => localStorage.getItem('access_token')
+  );
   const [userRole, setUserRole] = useState<'ADMIN' | 'ACCOUNTANT'>('ADMIN');
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -270,6 +275,55 @@ export function App() {
       );
     }
   }, [settings.lowStockThreshold]);
+
+  useEffect(() => {
+    const token = localStorage.getItem('access_token');
+    if (!token) {
+      setAuthChecking(false);
+      return;
+    }
+
+    let active = true;
+    customerApi
+      .getMe(token)
+      .then((user) => {
+        if (!active) return;
+        const parts = user.name.trim().split(/\s+/);
+        const initials = parts
+          .slice(0, 2)
+          .map((p) => p[0]?.toUpperCase() ?? '')
+          .join('');
+        const role = user.role === 'ACCOUNTANT' ? 'ACCOUNTANT' : 'ADMIN';
+        setUserRole(role);
+        if (role === 'ACCOUNTANT') {
+          setActiveTab((prev) =>
+            ['customers', 'customer-orders', 'customer-payments', 'order-list'].includes(prev)
+              ? prev
+              : 'customers'
+          );
+        }
+        setSettings((prev) => ({
+          ...prev,
+          ownerName: user.name,
+          ownerInitials: initials || prev.ownerInitials,
+        }));
+        setAuthToken(token);
+        setIsAuthenticated(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        localStorage.removeItem('access_token');
+        setAuthToken(null);
+        setIsAuthenticated(false);
+      })
+      .finally(() => {
+        if (active) setAuthChecking(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -717,6 +771,7 @@ export function App() {
   };
 
   const handleLogin = (user: ApiUser, token: string, _keepLoggedIn: boolean) => {
+    localStorage.setItem('access_token', token);
     setAuthToken(token);
     const parts = user.name.trim().split(/\s+/);
     const initials = parts
@@ -735,7 +790,7 @@ export function App() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('scrapflow_token');
+    localStorage.removeItem('access_token');
     setAuthToken(null);
     setUserRole('ADMIN');
     setActiveTab('dashboard');
@@ -754,6 +809,25 @@ export function App() {
       setApiError(err instanceof Error ? err.message : 'Failed to remove accountant accounts');
     }
   };
+
+  if (authChecking) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'var(--bg-canvas)',
+          color: 'var(--text-secondary)',
+          fontSize: '14px',
+          fontWeight: 600,
+        }}
+      >
+        Checking session...
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <LoginPage businessName={settings.businessName} onLogin={handleLogin} />;
