@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { customerApi, type ApiUser } from './api/customerApi';
 import { CustomerOrdersView } from './components/CustomerOrdersView';
 import { DashboardView } from './components/DashboardView';
@@ -40,7 +41,32 @@ import type {
   Purchase,
 } from './types';
 
+const ALL_TABS: NavTab[] = [
+  'dashboard',
+  'sellers',
+  'purchases',
+  'seller-payments',
+  'inventory',
+  'melting',
+  'customers',
+  'customer-orders',
+  'customer-payments',
+  'order-list',
+  'reports',
+  'settings',
+];
+
+const ACCOUNTANT_ALLOWED_TABS: NavTab[] = [
+  'customers',
+  'customer-orders',
+  'customer-payments',
+  'order-list',
+];
+
 export function App() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [authChecking, setAuthChecking] = useState<boolean>(
     () => Boolean(localStorage.getItem('access_token'))
@@ -49,7 +75,13 @@ export function App() {
     () => localStorage.getItem('access_token')
   );
   const [userRole, setUserRole] = useState<'ADMIN' | 'ACCOUNTANT'>('ADMIN');
-  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+
+  const pathSlug = location.pathname.replace(/^\/+|\/+$/g, '') as NavTab;
+  const activeTab: NavTab = ALL_TABS.includes(pathSlug)
+    ? pathSlug
+    : userRole === 'ACCOUNTANT'
+      ? 'customers'
+      : 'dashboard';
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -295,13 +327,6 @@ export function App() {
           .join('');
         const role = user.role === 'ACCOUNTANT' ? 'ACCOUNTANT' : 'ADMIN';
         setUserRole(role);
-        if (role === 'ACCOUNTANT') {
-          setActiveTab((prev) =>
-            ['customers', 'customer-orders', 'customer-payments', 'order-list'].includes(prev)
-              ? prev
-              : 'customers'
-          );
-        }
         setSettings((prev) => ({
           ...prev,
           ownerName: user.name,
@@ -747,18 +772,11 @@ export function App() {
     }
   };
 
-  const ACCOUNTANT_ALLOWED_TABS: NavTab[] = [
-    'customers',
-    'customer-orders',
-    'customer-payments',
-    'order-list',
-  ];
-
   const handleSelectTab = (tab: NavTab) => {
     if (userRole === 'ACCOUNTANT' && !ACCOUNTANT_ALLOWED_TABS.includes(tab)) {
       return;
     }
-    setActiveTab(tab);
+    navigate(`/${tab}`);
     setSearchQuery('');
   };
 
@@ -780,21 +798,21 @@ export function App() {
       .join('');
     const role = user.role === 'ACCOUNTANT' ? 'ACCOUNTANT' : 'ADMIN';
     setUserRole(role);
-    setActiveTab(role === 'ACCOUNTANT' ? 'customers' : 'dashboard');
     setSettings((prev) => ({
       ...prev,
       ownerName: user.name,
       ownerInitials: initials || prev.ownerInitials,
     }));
     setIsAuthenticated(true);
+    navigate(role === 'ACCOUNTANT' ? '/customers' : '/dashboard');
   };
 
   const handleLogout = () => {
     localStorage.removeItem('access_token');
     setAuthToken(null);
     setUserRole('ADMIN');
-    setActiveTab('dashboard');
     setIsAuthenticated(false);
+    navigate('/login');
   };
 
   const handleClearAccountants = async () => {
@@ -902,146 +920,185 @@ export function App() {
             </div>
           )}
 
-          {activeTab === 'dashboard' && (
-            <DashboardView
-              totalPurchases={totalPurchases}
-              totalSales={totalSales}
-              rawScrapKg={rawScrapKg}
-              finishedStockKg={finishedStockKg}
-              sellerDues={sellerDues}
-              customerDues={customerDues}
-              activities={activities}
-              onNavigate={handleSelectTab}
-              onQuickAction={(action) => {
-                if (action === 'purchase') {
-                  handleSelectTab('purchases');
-                  setOpenPurchaseModal(true);
-                } else if (action === 'melting') {
-                  handleSelectTab('melting');
-                } else {
-                  handleSelectTab('customer-orders');
-                  setOpenOrderModal(true);
-                }
-              }}
-            />
-          )}
+          <Routes>
+            {userRole !== 'ACCOUNTANT' && (
+              <>
+                <Route
+                  path="/dashboard"
+                  element={
+                    <DashboardView
+                      totalPurchases={totalPurchases}
+                      totalSales={totalSales}
+                      rawScrapKg={rawScrapKg}
+                      finishedStockKg={finishedStockKg}
+                      sellerDues={sellerDues}
+                      customerDues={customerDues}
+                      activities={activities}
+                      onNavigate={handleSelectTab}
+                      onQuickAction={(action) => {
+                        if (action === 'purchase') {
+                          handleSelectTab('purchases');
+                          setOpenPurchaseModal(true);
+                        } else if (action === 'melting') {
+                          handleSelectTab('melting');
+                        } else {
+                          handleSelectTab('customer-orders');
+                          setOpenOrderModal(true);
+                        }
+                      }}
+                    />
+                  }
+                />
+                <Route
+                  path="/purchases"
+                  element={
+                    <PurchasesView
+                      purchases={purchases}
+                      sellers={sellers}
+                      rawMaterials={rawMaterials}
+                      searchQuery={searchQuery}
+                      openCreateModal={openPurchaseModal}
+                      onOpenCreateModal={() => setOpenPurchaseModal(true)}
+                      onCloseCreateModal={() => setOpenPurchaseModal(false)}
+                      onAddPurchase={handleAddPurchase}
+                      onUpdatePurchase={handleUpdatePurchase}
+                    />
+                  }
+                />
+                <Route
+                  path="/melting"
+                  element={
+                    <MeltingView
+                      batches={batches}
+                      inventory={inventory}
+                      rawMaterials={rawMaterials}
+                      finishedProducts={finishedProducts}
+                      searchQuery={searchQuery}
+                      onAddBatch={handleAddMeltingBatch}
+                    />
+                  }
+                />
+                <Route
+                  path="/inventory"
+                  element={
+                    <InventoryView
+                      inventory={inventory}
+                      batches={batches}
+                      searchQuery={searchQuery}
+                      onAddItem={handleAddItem}
+                    />
+                  }
+                />
+                <Route
+                  path="/sellers"
+                  element={
+                    <DirectoryView
+                      kind="Sellers"
+                      parties={sellers}
+                      searchQuery={searchQuery}
+                      onAddParty={handleAddSeller}
+                      onEditParty={handleEditSeller}
+                      onDeleteParty={handleDeleteSeller}
+                    />
+                  }
+                />
+                <Route
+                  path="/seller-payments"
+                  element={
+                    <PaymentsView
+                      kind="Seller Payments"
+                      payments={sellerPayments}
+                      parties={sellers}
+                      purchases={purchases}
+                      totalDues={sellerDues}
+                      searchQuery={searchQuery}
+                      onAddPayment={handleAddSellerPayment}
+                    />
+                  }
+                />
+                <Route
+                  path="/reports"
+                  element={
+                    <ReportsView
+                      totalPurchases={totalPurchases}
+                      totalSales={totalSales}
+                      sellerDues={sellerDues}
+                      customerDues={customerDues}
+                      batches={batches}
+                    />
+                  }
+                />
+                <Route
+                  path="/settings"
+                  element={<SettingsView settings={settings} onSaveSettings={setSettings} />}
+                />
+              </>
+            )}
 
-          {activeTab === 'purchases' && (
-            <PurchasesView
-              purchases={purchases}
-              sellers={sellers}
-              rawMaterials={rawMaterials}
-              searchQuery={searchQuery}
-              openCreateModal={openPurchaseModal}
-              onOpenCreateModal={() => setOpenPurchaseModal(true)}
-              onCloseCreateModal={() => setOpenPurchaseModal(false)}
-              onAddPurchase={handleAddPurchase}
-              onUpdatePurchase={handleUpdatePurchase}
+            <Route
+              path="/customer-orders"
+              element={
+                <CustomerOrdersView
+                  orders={orders}
+                  customers={customers}
+                  finishedProducts={finishedProducts}
+                  searchQuery={searchQuery}
+                  openCreateModal={openOrderModal}
+                  onOpenCreateModal={() => setOpenOrderModal(true)}
+                  onCloseCreateModal={() => setOpenOrderModal(false)}
+                  onAddOrder={handleAddOrder}
+                  onUpdateOrder={handleUpdateOrder}
+                  onUpdateOrderStatus={handleUpdateOrderStatus}
+                />
+              }
             />
-          )}
-
-          {activeTab === 'melting' && (
-            <MeltingView
-              batches={batches}
-              inventory={inventory}
-              rawMaterials={rawMaterials}
-              finishedProducts={finishedProducts}
-              searchQuery={searchQuery}
-              onAddBatch={handleAddMeltingBatch}
+            <Route
+              path="/customers"
+              element={
+                <DirectoryView
+                  kind="Customers"
+                  parties={customers}
+                  searchQuery={searchQuery}
+                  onAddParty={handleAddCustomer}
+                  onEditParty={handleEditCustomer}
+                  onDeleteParty={handleDeleteCustomer}
+                />
+              }
             />
-          )}
-
-          {activeTab === 'inventory' && (
-            <InventoryView
-              inventory={inventory}
-              batches={batches}
-              searchQuery={searchQuery}
-              onAddItem={handleAddItem}
+            <Route
+              path="/customer-payments"
+              element={
+                <PaymentsView
+                  kind="Customer Payments"
+                  payments={customerPayments}
+                  parties={customers}
+                  orders={orders}
+                  totalDues={customerDues}
+                  searchQuery={searchQuery}
+                  onAddPayment={handleAddCustomerPayment}
+                />
+              }
             />
-          )}
-
-          {activeTab === 'customer-orders' && (
-            <CustomerOrdersView
-              orders={orders}
-              customers={customers}
-              finishedProducts={finishedProducts}
-              searchQuery={searchQuery}
-              openCreateModal={openOrderModal}
-              onOpenCreateModal={() => setOpenOrderModal(true)}
-              onCloseCreateModal={() => setOpenOrderModal(false)}
-              onAddOrder={handleAddOrder}
-              onUpdateOrder={handleUpdateOrder}
-              onUpdateOrderStatus={handleUpdateOrderStatus}
+            <Route
+              path="/order-list"
+              element={
+                <OrderListView
+                  orders={orders}
+                  searchQuery={searchQuery}
+                  onUpdateOrderStatus={handleUpdateOrderStatus}
+                />
+              }
             />
-          )}
-
-          {activeTab === 'sellers' && (
-            <DirectoryView
-              kind="Sellers"
-              parties={sellers}
-              searchQuery={searchQuery}
-              onAddParty={handleAddSeller}
-              onEditParty={handleEditSeller}
-              onDeleteParty={handleDeleteSeller}
+            <Route
+              path="*"
+              element={
+                <Navigate
+                  to={userRole === 'ACCOUNTANT' ? '/customers' : '/dashboard'}
+                  replace
+                />
+              }
             />
-          )}
-
-          {activeTab === 'customers' && (
-            <DirectoryView
-              kind="Customers"
-              parties={customers}
-              searchQuery={searchQuery}
-              onAddParty={handleAddCustomer}
-              onEditParty={handleEditCustomer}
-              onDeleteParty={handleDeleteCustomer}
-            />
-          )}
-
-          {activeTab === 'seller-payments' && (
-            <PaymentsView
-              kind="Seller Payments"
-              payments={sellerPayments}
-              parties={sellers}
-              purchases={purchases}
-              totalDues={sellerDues}
-              searchQuery={searchQuery}
-              onAddPayment={handleAddSellerPayment}
-            />
-          )}
-
-          {activeTab === 'customer-payments' && (
-            <PaymentsView
-              kind="Customer Payments"
-              payments={customerPayments}
-              parties={customers}
-              orders={orders}
-              totalDues={customerDues}
-              searchQuery={searchQuery}
-              onAddPayment={handleAddCustomerPayment}
-            />
-          )}
-
-          {activeTab === 'order-list' && (
-            <OrderListView
-              orders={orders}
-              searchQuery={searchQuery}
-              onUpdateOrderStatus={handleUpdateOrderStatus}
-            />
-          )}
-
-          {activeTab === 'reports' && (
-            <ReportsView
-              totalPurchases={totalPurchases}
-              totalSales={totalSales}
-              sellerDues={sellerDues}
-              customerDues={customerDues}
-              batches={batches}
-            />
-          )}
-
-          {activeTab === 'settings' && (
-            <SettingsView settings={settings} onSaveSettings={setSettings} />
-          )}
+          </Routes>
         </main>
       </div>
 
